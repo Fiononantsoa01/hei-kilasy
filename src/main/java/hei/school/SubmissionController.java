@@ -2,7 +2,7 @@ package hei.school;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.time.LocalDate;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -58,9 +58,9 @@ public class SubmissionController {
             return ResponseEntity.status(409).body(Map.of("error", "Cet étudiant a déjà soumis cet exercice"));
         }
 
-        LocalDate deadline = ((java.sql.Date) exercises.get(0).get("deadline")).toLocalDate();
+        LocalDateTime deadline = ((Timestamp) exercises.get(0).get("deadline")).toLocalDateTime();
         LocalDateTime now = LocalDateTime.now();
-        boolean late = now.toLocalDate().isAfter(deadline);
+        boolean late = now.isAfter(deadline);
 
         jdbcTemplate.update(
                 "INSERT INTO submission (exercise_id, student_id, content, repo_url, submitted_at) VALUES (?, ?, ?, ?, ?)",
@@ -84,9 +84,17 @@ public class SubmissionController {
             return ResponseEntity.status(404).body(Map.of("error", "Soumission introuvable"));
         }
         Map<String, Object> row = rows.get(0);
-        LocalDate deadline = ((java.sql.Date) row.get("deadline")).toLocalDate();
+        LocalDateTime deadline = ((Timestamp) row.get("deadline")).toLocalDateTime();
         LocalDateTime submittedAt = ((Timestamp) row.get("submitted_at")).toLocalDateTime();
-
+        Duration lateDelay= Duration.between(deadline, submittedAt);
+        long lateDays=0;
+        if(!lateDelay.isNegative() && !lateDelay.isZero()) {
+            lateDays = lateDelay.toDays();
+            if(!lateDelay.minusDays(lateDays).isZero()){
+                lateDays++;
+            }
+        }
+        boolean late = lateDays > 0;
         Map<String, Object> result = new HashMap<>();
         result.put("id", row.get("id"));
         result.put("exercise", row.get("title"));
@@ -94,10 +102,16 @@ public class SubmissionController {
         result.put("content", row.get("content"));
         result.put("repoUrl", row.get("repo_url"));
         result.put("submittedAt", submittedAt);
-        result.put("late", submittedAt.toLocalDate().isAfter(deadline));
+        result.put("late", late);
         if (row.get("raw_points") != null) {
             double raw = ((BigDecimal) row.get("raw_points")).doubleValue();
             double max = ((BigDecimal) row.get("max_points")).doubleValue();
+
+            double rawGrade= (raw/max) * 20;
+            double penalty= Math.min(lateDays *0.10, 0.50);
+
+            double grade = Math.max(0, rawGrade * (1-penalty));
+            grade= Math.round(grade *10 )/ 10.0;
             result.put("rawPoints", raw);
             result.put("grade", Math.round(raw / max * 20 * 10) / 10.0);
             result.put("feedback", row.get("feedback"));
@@ -131,11 +145,22 @@ public class SubmissionController {
                 points, feedback, id);
 
         // grade out of 20
-        double grade = Math.round(points / max * 20 * 10) / 10.0;
+        double rawGrade = (points /max) * 20;
 
-        LocalDate deadline = ((java.sql.Date) row.get("deadline")).toLocalDate();
+        LocalDateTime deadline = ((Timestamp) row.get("deadline")).toLocalDateTime();
         LocalDateTime submittedAt = ((Timestamp) row.get("submitted_at")).toLocalDateTime();
-        boolean late = submittedAt.toLocalDate().isAfter(deadline);
+        Duration lateDelay= Duration.between(deadline, submittedAt);
+        long lateDays=0;
+        if(!lateDelay.isNegative() && !lateDelay.isZero()) {
+            lateDays = lateDelay.toDays();
+            if(!lateDelay.minusDays(lateDays).isZero()){
+                lateDays++;
+            }
+        }
+        double penalty= Math.min(lateDays *0.10, 0.50);
+        double grade= Math.max(0, rawGrade*(1 - penalty));
+        grade=Math.round(grade *10)/10.0;
+        boolean late = lateDays > 0;
 
         // notify the student by email
         String fullName = (String) row.get("full_name");

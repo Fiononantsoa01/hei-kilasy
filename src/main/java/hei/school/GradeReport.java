@@ -2,9 +2,8 @@ package hei.school;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Date;
 import java.sql.Timestamp;
-import java.time.LocalDate;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -42,12 +41,12 @@ public class GradeReport {
         int graded = 0;
         for (Map<String, Object> row : rows) {
             Map<String, Object> line = new LinkedHashMap<>();
-            LocalDate deadline = ((Date) row.get("deadline")).toLocalDate();
+            LocalDateTime deadline = ((Timestamp) row.get("deadline")).toLocalDateTime();
             line.put("exercise", row.get("title"));
             line.put("deadline", deadline);
 
             if (row.get("submission_id") == null) {
-                if (deadline.isBefore(LocalDate.now())) {
+                if (deadline.isBefore(LocalDateTime.now())) {
                     line.put("status", "NON RENDU");
                 } else {
                     line.put("status", "À RENDRE");
@@ -56,14 +55,32 @@ public class GradeReport {
             } else {
                 LocalDateTime submittedAt = ((Timestamp) row.get("submitted_at")).toLocalDateTime();
                 line.put("submittedAt", submittedAt);
-                line.put("late", submittedAt.toLocalDate().isAfter(deadline));
+                Duration lateDelay=Duration.between(deadline, submittedAt);
+                long days = lateDelay.toDays();
+                if(!lateDelay.isNegative() && !lateDelay.isZero()) {
+                    days =lateDelay.toDays();
+                    if (lateDelay.minusDays(days).isZero()){
+                        days++;
+                    }
+                }
+                boolean late= days > 0;
+                line.put("late", late);
                 if (row.get("raw_points") == null) {
                     line.put("status", "EN ATTENTE DE CORRECTION");
                     line.put("grade", null);
                 } else {
                     BigDecimal raw = (BigDecimal) row.get("raw_points");
                     BigDecimal max = (BigDecimal) row.get("max_points");
-                    BigDecimal grade = raw.multiply(new BigDecimal("20")).divide(max, 1, RoundingMode.HALF_UP);
+                    BigDecimal rawGrade = raw.multiply(new BigDecimal("20"))
+                            .divide(max, 10, RoundingMode.HALF_UP);
+                    BigDecimal penalty = new BigDecimal("0.10")
+                            .multiply(BigDecimal.valueOf(days))
+                            .min(new BigDecimal("0.50"));
+
+                    BigDecimal grade = rawGrade
+                            .multiply(BigDecimal.ONE.subtract(penalty))
+                            .max(BigDecimal.ZERO)
+                            .setScale(1, RoundingMode.HALF_UP);
                     line.put("status", "CORRIGÉ");
                     line.put("grade", grade);
                     line.put("feedback", row.get("feedback"));
