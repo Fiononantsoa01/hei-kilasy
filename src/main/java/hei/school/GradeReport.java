@@ -59,7 +59,7 @@ public class GradeReport {
                 long days = lateDelay.toDays();
                 if(!lateDelay.isNegative() && !lateDelay.isZero()) {
                     days =lateDelay.toDays();
-                    if (lateDelay.minusDays(days).isZero()){
+                    if (!lateDelay.minusDays(days).isZero()){
                         days++;
                     }
                 }

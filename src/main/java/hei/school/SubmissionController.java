@@ -108,12 +108,12 @@ public class SubmissionController {
             double max = ((BigDecimal) row.get("max_points")).doubleValue();
 
             double rawGrade= (raw/max) * 20;
-            double penalty= Math.min(lateDays *0.10, 0.50);
+            double penalty= Math.min(lateDays * 0.10, 0.50);
 
             double grade = Math.max(0, rawGrade * (1-penalty));
             grade= Math.round(grade *10 )/ 10.0;
             result.put("rawPoints", raw);
-            result.put("grade", Math.round(raw / max * 20 * 10) / 10.0);
+            result.put("grade", grade);
             result.put("feedback", row.get("feedback"));
         }
         return ResponseEntity.ok(result);

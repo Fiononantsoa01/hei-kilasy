@@ -65,14 +65,14 @@ public class CsvExport {
 
                 note = String.valueOf(grade).replace('.', ',');
             }
-            csv.append(late ? "oui" : "non").append(';')
+            csv.append(row.get("reference")).append(';')
                     .append(row.get("full_name")).append(';')
                     .append(row.get("email")).append(';')
                     .append(row.get("cohort")).append(';')
                     .append(row.get("title")).append(';')
                     .append(row.get("deadline")).append(';')
                     .append(row.get("submitted_at")).append(';')
-                    .append(Boolean.TRUE.equals(row.get("late")) ? "oui" : "non").append(';')
+                    .append(late ? "oui" : "non").append(';')
                     .append(note).append('\n');
         }
 
