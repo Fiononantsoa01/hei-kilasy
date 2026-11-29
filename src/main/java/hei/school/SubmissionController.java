@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,6 +31,19 @@ public class SubmissionController {
     @Autowired
     private JavaMailSender mailSender;
 
+    @Autowired
+    private SmsSender smsSender;
+     public interface  SmsSender{
+         void sendSms(String phone ,String message);
+     }
+     @Component
+     static  class ConsoleSmsSender implements SmsSender{
+
+         @Override
+         public void sendSms(String phone, String message) {
+             System.out.println("[SMS]"+ phone+" "+message);
+         }
+     }
     @PostMapping("/exercises/{id}/submissions")
     public ResponseEntity<?> submit(@PathVariable long id, @RequestBody Map<String, Object> body) {
         if (body.get("studentId") == null) {
@@ -180,7 +195,17 @@ public class SubmissionController {
         mailSender.send(message);
         System.out.println("Email de note envoyé à " + row.get("email"));
 
-        Map<String, Object> result = new HashMap<>();
+        //notify student by SMS
+        String phone =  (String) row.get("phone");
+        if (phone != null && !phone.isBlank()) {
+            try {
+                String smsText= "Votre note pour l'exercice" + title + " est déjà disponible"+
+                        String.format(Locale.FRANCE, "%.1f")+"/20";
+                smsSender.sendSms(phone, smsText);
+            }catch (Exception e){
+                System.out.println("[SMS] échec d'envoi au "+ phone+":"+e.getMessage());
+            }
+        }Map<String, Object> result = new HashMap<>();
         result.put("id", id);
         result.put("rawPoints", points);
         result.put("maxPoints", max);
@@ -189,4 +214,6 @@ public class SubmissionController {
         result.put("feedback", feedback);
         return ResponseEntity.ok(result);
     }
+
+
 }
