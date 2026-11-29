@@ -199,8 +199,10 @@ public class SubmissionController {
         String phone =  (String) row.get("phone");
         if (phone != null && !phone.isBlank()) {
             try {
-                String smsText= "Votre note pour l'exercice" + title + " est déjà disponible"+
-                        String.format(Locale.FRANCE, "%.1f")+"/20";
+                String smsText = "Votre note pour l'exercice " + title
+                        + " est déjà disponible : "
+                        + String.format(Locale.FRANCE, "%.1f", grade)
+                        + "/20";
                 smsSender.sendSms(phone, smsText);
             }catch (Exception e){
                 System.out.println("[SMS] échec d'envoi au "+ phone+":"+e.getMessage());
